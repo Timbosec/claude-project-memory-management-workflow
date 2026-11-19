@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-19
+
+**Fixed**
+- The session-close report (`/finalise`) lists how many lessons are still waiting for a second
+  case before they can become rules, and how long the longest-waiting one has waited. It now counts
+  a lesson only while its status line says it is waiting. A lesson that has since been turned into
+  a rule, or that you decided not to turn into one, is no longer counted, and its date no longer
+  sets the longest wait. Why: a lesson keeps the date it was first noticed after it is dealt with,
+  so the report would go on counting it as waiting and make the list look longer and older than it
+  is. A lesson with no status line is still counted.
+
 ## 2026-10-25
 
 **Added**
