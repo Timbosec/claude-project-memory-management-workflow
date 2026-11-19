@@ -2,6 +2,9 @@
 
 ## 2026-11-19
 
+**Changed**
+- `/next`, the command that picks the next item from the worklist, now puts a one-line description beside a task's number the first time the task appears in a message. Why: `/next` would name a task only by its number, so a user who hadn't seen that task before had to look it up to find out what it was.
+
 **Fixed**
 - The session-close report (`/finalise`) lists how many lessons are still waiting for a second
   case before they can become rules, and how long the longest-waiting one has waited. It now counts
