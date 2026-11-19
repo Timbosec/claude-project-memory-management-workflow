@@ -441,6 +441,10 @@
       {
         "sha256": "8d784a8b1ab325067248316d0c75ae7a9978cbab3e2500ff12dba62b5ca92fa2",
         "note": "The summary gives each task's backlog number every time it mentions one, and says so when an item has none."
+      },
+      {
+        "sha256": "53e64586c333f2c66f2f2a5fea74a0564cc5b532190f1471405efdab79f5c4dc",
+        "note": "The summary also puts a one-line purpose beside a task's number the first time the task appears in a message."
       }
     ],
     "commands/memory-audit.md": [
