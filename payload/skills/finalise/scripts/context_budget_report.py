@@ -271,19 +271,32 @@ def split_h3_entries(text):
 
 
 _FIRST_OBSERVED_RE = re.compile(r"First observed:\s*(\d{4}-\d{2}-\d{2})")
+_STATUS_RE = re.compile(r"^\s*[-*]?\s*Status:\s*(.*)$", re.MULTILINE)
+
+
+def _is_awaiting(body):
+    """True unless the entry carries a Status line that doesn't begin 'awaiting'. A promoted or
+    deliberately held entry keeps its 'First observed:' line, so Status is what says it is no
+    longer waiting. An entry with no Status line counts (the schema requires one, so a missing
+    one is more likely a slip than a decision)."""
+    m = _STATUS_RE.search(body)
+    if not m:
+        return True
+    return m.group(1).replace("*", "").strip().lower().startswith("awaiting")
 
 
 def count_candidates_awaiting(ledger_text, today):
     """(count, oldest_age_days_or_None). A candidate entry is identified by carrying a
     '- First observed: <date>' field -- the field the Candidate schema requires and the Origin
     log schema does not have -- so this counts by field signature, not by section-heading
-    presence. `today` is an explicit date passed in (never date.today() read internally), so a
+    presence -- and by a Status that still reads 'awaiting' (promoted and held entries keep
+    their date line but are not waiting). `today` is an explicit date passed in (never date.today() read internally), so a
     test can pin it to whatever date its fixture's "First observed:" values were written
     against; production wiring is the only caller that passes the real date."""
     dates = []
     for _heading, body in split_h3_entries(ledger_text):
         m = _FIRST_OBSERVED_RE.search(body)
-        if m:
+        if m and _is_awaiting(body):
             dates.append(date.fromisoformat(m.group(1)))
     if not dates:
         return 0, None

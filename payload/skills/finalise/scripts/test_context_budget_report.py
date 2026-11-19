@@ -225,6 +225,34 @@ class TestCountCandidatesAwaiting(unittest.TestCase):
         self.assertEqual(count, 0)
         self.assertIsNone(oldest_age)
 
+    def test_promoted_and_held_entries_are_not_counted_and_do_not_set_the_oldest_age(self):
+        # An entry keeps its "First observed:" line after promotion or a deliberate
+        # hold, so a detector that ignores Status counts it forever and lets it set the age.
+        text = (
+            "### Promoted, bold status\n"
+            "- First observed: 2026-07-01 - example-project\n"
+            "- Status: **PROMOTED 2026-08-26** to CLAUDE.md\n\n"
+            "### Promoted, plain status\n"
+            "- First observed: 2026-07-02 - example-project\n"
+            "- Status: promoted\n\n"
+            "### Held\n"
+            "- First observed: 2026-07-03 - example-project\n"
+            "- Status: HELD UN-PROMOTED DELIBERATELY\n\n"
+            "### Waiting, long form\n"
+            "- First observed: 2026-08-10 - example-project\n"
+            "- Status: awaiting a second (opposite-direction) case\n\n"
+            "### Waiting, no status line\n"
+            "- First observed: 2026-08-12 - example-project\n"
+        )
+        count, oldest_age = cbr.count_candidates_awaiting(text, self.TODAY)
+        self.assertEqual(count, 2)
+        self.assertEqual(oldest_age, 8)  # 2026-08-10, not the promoted 2026-07-01
+
+    def test_ledger_of_only_promoted_entries_reads_as_zero(self):
+        text = "### Done\n- First observed: 2026-07-01 - p\n- Status: promoted\n"
+        count, oldest_age = cbr.count_candidates_awaiting(text, self.TODAY)
+        self.assertEqual((count, oldest_age), (0, None))
+
     def test_age_is_computed_against_the_injected_today_not_the_real_clock(self):
         text = "### Claim\n- First observed: 2026-01-01 - example-project\n- Status: awaiting\n"
         count, age_far = cbr.count_candidates_awaiting(text, date(2026, 1, 11))

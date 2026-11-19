@@ -333,6 +333,10 @@
       {
         "sha256": "4008cd3061f681af4326519b5a5a724fe47b4477ce5c2af667a5cdf8c2f7acda",
         "note": "Counts Provisional markers across three homes now that prompt-lessons.md is retired; --prompt-lessons is still accepted and ignored, so an older /finalise that passes it keeps working."
+      },
+      {
+        "sha256": "9cd286729675632a4c0bcfc1bdb21d01e46818f60c6a82894bbec0021f520b9c",
+        "note": "The count of lesson candidates awaiting a second case no longer includes promoted or deliberately held entries, and they no longer set the oldest age."
       }
     ],
     "skills/finalise/scripts/test_context_budget_report.py": [
@@ -347,6 +351,10 @@
       {
         "sha256": "f4bff6a3d560621e61baca07ddb7b0518eb174d3ff88a996b2c57a610ebd28d1",
         "note": "Tests the three homes, and that the retired --prompt-lessons option is still accepted."
+      },
+      {
+        "sha256": "37307ec7bf45112b54558b5269a8f9e49f1bef6d1fcda09629bf39a13a048e9f",
+        "note": "Tests that promoted and held lesson candidates are not counted."
       }
     ],
     "skills/finalise/SKILL.md": [
