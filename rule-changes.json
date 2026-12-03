@@ -265,6 +265,10 @@
       {
         "sha256": "42e17f1d6a11b1da19063f1d2297e4bc9ca51b35bc2251a3955b67f64e459714",
         "note": "New rule under what a brief must spell out: when a brief asks an executor to cold-test a rule or doc, it names the cold-test agent, because an agent of any other type holds your CLAUDE.md and its pass can come from a rule already there."
+      },
+      {
+        "sha256": "f3f9fe40d55c9f1c53fd2ba482c2b97cef81b233239fa40f2428787872609fa3",
+        "note": "The rule on reverting a sub-agent's uncommitted checkpoint no longer says git's discard commands always act on whole files: with the interactive -p they work hunk by hunk. The advice is unchanged: revert and restore with a scoped edit, never a discard command."
       }
     ],
     "doc-test-probes.md": [
