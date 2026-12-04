@@ -26,6 +26,24 @@ author of the offending text and the recorder of it, so paraphrasing is where th
 quietly get kinder to itself. Err toward recording: a borderline case costs a few lines, a
 missed one costs a data point that cannot be reconstructed.
 
+**Entry format** (the fields every entry so far has used):
+
+    ### <N> — <date> · <project>, <task, or "no task number">
+
+    **Offending sentence, verbatim:**
+    > <the sentence the user asked about>
+
+    **Surrounding context, verbatim:** <only if it bears on the case>
+
+    **The user's query, verbatim:**
+    > <their question>
+
+    **Repair, verbatim:** <the re-explanation given, or "none delivered">
+
+    **Outcome:** <as observed from the user's next message: accepted, a second query, or unknown>
+
+    **Note:** <optional: anything that bears on evaluating the rule>
+
 ## Evaluating
 
 **Wait for ~10 entries since the last evaluation, not ~10 in the corpus overall.** Tuning on one

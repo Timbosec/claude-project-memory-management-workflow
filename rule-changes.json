@@ -519,6 +519,10 @@
       {
         "sha256": "bfa1a925ca030484051dd53183a25f1969529d687005b956ab82bbe4376887e1",
         "note": "Names the rule this log serves by its ID and current wording; it quoted the rule's old opening."
+      },
+      {
+        "sha256": "ca7e16e003435f2f10bd3333ca2d29165cba6b7ad5c1c8784d065ac58b1e4a52",
+        "note": "The file now shows the format of an entry (the sentence asked about, the user's question and the re-explanation, all verbatim, and how it landed), which /finalise already told the agent to follow but the file did not give."
       }
     ],
     "hooks/block_subagent_record_edit.py": [
