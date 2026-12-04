@@ -7,8 +7,8 @@ differ here:
 - **Scope of the gate.** A candidate here is waiting for a second, *contrasting* case from
   **within this project** — not from anywhere on the machine. `/finalise`'s routing table (in its
   SKILL.md, `<routing_logic>`) is what decides a candidate belongs in this file rather than the
-  global one: something that recurs in this project and is genuinely rule-shaped, but doesn't (yet) look like
-  it generalises past it.
+  global one: something that recurs in this project and is genuinely rule-shaped, but doesn't
+  (yet) look like it generalises past it.
 - **Where a promoted candidate lands.** A pairing found here promotes into *this project's own*
   `CLAUDE.md`, never a global home.
 
