@@ -5,342 +5,225 @@ description: Session-close doc review — captures decisions, fixes and lessons 
 disable-model-invocation: true
 ---
 
-# /finalise — session close doc-review
+<definitions>
+- `<project root>`: the git top-level directory of this session's repo.
+- `<memory dir>`: `~/.claude/projects/<project root's absolute path, every / replaced by ->/memory/`.
+- The run's write list: every file this run writes, with its repo. Step 7 commits from this list.
+</definitions>
 
-Run this at the end of any session to capture decisions and record any doc/memory
-updates that are needed before clearing context.
+<global_constraints>
+- Writes: save each change to disk when it is approved (the three writes step 3 exempts, when they
+  are made), and add its path to the run's write list.
+  Commit nothing until step 7.
+- Two repos: `<project root>` (decisions.md, backlog.md, the project ledger) and `~/.claude`
+  (CLAUDE.md, the rule files, lesson-candidates.md, under-explained-cases.md). If either is not a
+  git repo, its writes are saved but not committed: say so once, and don't offer to initialise it.
+- `<memory dir>` is never committed, even when `~/.claude` is a repo. Leave memory files untracked.
+- Push a repo only if a `CLAUDE.md` explicitly pre-authorizes routine pushes of it: the project's
+  for `<project root>`; the project's or `~/.claude/CLAUDE.md` for `~/.claude`. Otherwise ask.
+  Never infer permission from a past push, a memory note or the decision log.
+</global_constraints>
 
-## Paths used in this skill
+Copy this checklist into your reply and tick items off as you go:
 
-- `<project root>` — the repo this session is working in (its git top-level directory).
-- `<memory dir>` — this project's auto-memory directory: take `<project root>`'s absolute path
-  and replace every `/` with `-`; the directory is `~/.claude/projects/<that string>/memory/`.
+```
+- [ ] 1 Sweep the session (recover compacted messages first)
+- [ ] 2 Cross-check candidates against existing docs
+- [ ] 3 Triage, then propose survivors one at a time
+- [ ] 4 Move outstanding work into backlog.md
+- [ ] 5 Run the three checks; answer every flag
+- [ ] 6 Replace the Next up block
+- [ ] 7 Commit the write list, push per the rules, report
+```
 
-## What to do
+<routing_logic>
+A lesson is a mistake that cost or nearly cost something: the user caught something wrong by a
+standard that already existed (the facts, the task, an instruction in force); it took several
+attempts; or a wrong result reached, or nearly reached, a file, plan, report or the user. A
+preference the user states for the first time is feedback. A better approach with no failure behind
+it is a decision. Route each lesson by the first row that fits:
 
-**Every file this skill writes gets committed immediately, not batched at the end — write and
-commit together, at each step below that writes something.** Two repos are in play: `<project
-root>` (decisions.md, backlog.md) and `~/.claude` (CLAUDE.md,
-writing-standing-docs.md, writing-executor-briefs.md, skills/proving-tests-can-fail/SKILL.md,
-lesson-candidates.md, under-explained-cases.md). Commit in whichever repo the file lives in.
-**Ask before pushing either repo, unless a `CLAUDE.md` explicitly pre-authorizes routine pushes of
-it — the project's for `<project root>`, the project's or the user-level `~/.claude/CLAUDE.md` for
-`~/.claude` — then push and say so in step 7.** Never infer it from anything else (a past push, a
-memory note, a decision log): it's a per-machine decision the user makes explicitly, and `CLAUDE.md`
-is where it is loaded as an instruction. A push can't be scoped to one subdirectory either (it sends
-the whole branch), which is a second reason a `~/.claude` push needs that explicit say-so.
-**Either may not be a git repo.** Where `<project root>` or `~/.claude` isn't one, its writes are
-saved to disk but not committed: say so once and carry on. Never offer to initialise a repo.
+| Condition | First case goes to | Second, contrasting case promotes to |
+| :--- | :--- | :--- |
+| (a) Generalises across projects | `~/.claude/lesson-candidates.md` | The actor's home (below) |
+| (b) Recurs in this project and should be enforced every time | `<project root>/lesson-candidates.md` | `<project root>/CLAUDE.md` |
+| (c) A one-off fact or decision | Memory or `decisions.md` | Not gated |
 
-**`<memory dir>` is never committed**, even where `~/.claude` is a git repo: auto-memory stays
-local. Every memory write this skill makes (a new memory file, an edited one, a `MEMORY.md` index
-line) persists to disk only; skip the commit for those and don't report them as committed in
-step 7. If a memory file shows up as untracked in `~/.claude`'s `git status`, leave it untracked.
+Actor's home, for (a), by who performs the action the rule governs:
+- the agent editing a standing doc or memory → `~/.claude/writing-standing-docs.md`
+- the agent or user writing a brief or prompt for an agent, or the agent verifying its checkpoint
+  → `~/.claude/writing-executor-briefs.md`
+- the agent proving a test can fail → `~/.claude/skills/proving-tests-can-fail/SKILL.md`
+- the agent at any other moment → `~/.claude/CLAUDE.md` § Working rules
 
-1. **Sweep the session conversation.** When the session has been compacted, first recover the
-   stretch you can no longer see: after a compaction you hold only a summary of what the user said,
-   but the full transcript stays on disk. Run
-   `python3 ${CLAUDE_SKILL_DIR}/scripts/list_compacted_messages.py` from `<project root>`. It lists
-   the user's messages since the previous `/finalise`, one line each (`#<n> L<line> <date> <status>
-   <model> | <text>`), marked COMPACTED (a compaction took it out of context) or IN-CONTEXT.
-   - Exit 2, or output saying it cannot read the transcript: tell the user so in one line and sweep
-     from the conversation you can see. That is not "no compaction".
-   - "no compaction since the last /finalise": carry on with the sweep as usual, with no extra
-     reading.
-   - Otherwise the listing is an index only. For each COMPACTED message that looks like a decision,
-     feedback from the user or a lesson candidate, read the transcript around it with the same
-     script and `--around <line>`: what you wrote and did before it (with tool output), and how it
-     was resolved and what it cost after. Note its date and model from the listing. IN-CONTEXT
-     messages are already in front of you; don't re-read them.
-   - Check what you find against `decisions.md`, the lesson ledgers and `backlog.md`, and raise
-     only what they do not already record. It then goes through the list below, and steps 2 and
-     3, like anything else in the sweep.
-   - Record what the transcript shows (what was written, done and said); label any guess about why
-     you went wrong as a guess. Where the user's message is ambiguous (a new preference, or a
-     mistake by a standard that already existed?) or the case can't be pieced together from the
-     transcript, put the excerpt in front of the user, in the text that ends your turn, before
-     writing anything.
+- One case is a candidate: write it to the ledger and touch no rule file. Promotion writes the rule
+  to its home and logs both cases in the ledger's origin log.
+- An amendment that sharpens an existing rule needs its own second case, and re-derives its home.
+- Write the entry's `Case:` and `What a second case would need to show:` about the mechanism, not
+  the symptom, so a later match is on substance rather than wording.
+- Split, don't copy: a rule-shaped core goes to its ledger; a one-off residue not already recorded
+  goes to memory or `decisions.md`, with a one-way note saying where the rule went.
+- Route on what this session can see. Matching against other projects' ledgers is `/memory-audit`'s
+  job. User-level files never link to project files; an origin log names the project in prose.
+</routing_logic>
 
-   Sweep for any of the following:
-   - Architectural or workflow decisions (why X was chosen over Y, tradeoffs accepted)
-   - Resolved bugs or surprising fixes (root cause + fix approach worth remembering)
-   - New patterns, tools, or behaviours discovered
-   - Anything that contradicts or supersedes an existing memory
-   - Feedback the user gave about approach, tone, or process
-   - **Thread state** — did this session close or advance a thread? Open threads live in
-     `<project root>/backlog.md` (canonical, git-tracked; task numbers are stable and cited by
-     `decisions.md`, so never renumber). The bullets above are all knowledge-shaped, so
-     completed work otherwise produces no candidate. If a thread is done, replace its Open
-     entry with a **one-liner** under that file's Closed section (date, task number, title,
-     commit, `decisions.md` pointer if it has rationale) — the stub is what keeps
-     `decisions.md`'s task-number citations resolvable. If a thread was **advanced but not
-     closed**, update its entry **in place** — name what shipped (with the commit) and what is
-     left. A thread whose scope or blocker changed is advanced, not untouched. Don't leave the
-     build narrative filed under either heading, and don't re-narrate it in memory.
-   - **Under-explained moments** — any point where the user had to ask what something meant
-     because a sentence leaned on a code symbol they'd have needed to open a file to decode.
-     Append each to `~/.claude/under-explained-cases.md` (that file carries the schema and the
-     evaluation protocol), then commit it (see the commit note above). **This capture is
-     automatic — do not route it through step 3's approval flow**; an entry records what was
-     said, not what should be instructed. Any *rule change* derived from the corpus is a normal
-     candidate and does go through step 3.
-     **Under-count deliberately.** A user probing mechanics constantly is them working, not a
-     failure: "tell me more about X" is not a case, "what is X?" after it was used as though they
-     already knew it is. Flag only the unambiguous ones. A few real cases are worth more for
-     tuning the rule than many noisy ones, and a noisy corpus would drive changes off bad
-     evidence. When the file reaches ~10 entries, propose a re-evaluation of the
-     `~/.claude/CLAUDE.md` § Working rules bullet it serves.
-   - **Lesson opportunities**: mistakes that cost or nearly cost something, where the fix
-     is a reusable rule, not a one-off fact. A mistake counts when the user caught something you got wrong
-     (wrong by a standard that existed before they said so: the facts, the task, or an instruction
-     already in force; a preference they state for the first time is feedback, the "Feedback the
-     user gave" bullet above), when you took several attempts or turns to resolve something, or
-     when a wrong result reached, or was about to reach, a file, a plan, a report or the user. A
-     better approach reached in discussion with no failure behind it is a decision, recorded under
-     (c) below.
-     Routing test, three-way:
-     (a) **generalises across projects/disciplines?** — append to `~/.claude/lesson-candidates.md`,
-     gated on a second, contrasting case from anywhere; promotes to one of the four global
-     user-scope homes below.
-     (b) **recurs within this project, and is genuinely rule-shaped** — something you'd want
-     enforced every time this project is worked on, not just known about? — append to `<project
-     root>/lesson-candidates.md` instead (same schema and mechanics as the global ledger, gate
-     scoped down to a second occurrence within this project); promotes to `<project
-     root>/CLAUDE.md`, not a global home. `/memory-audit` separately scans every project's ledger
-     together as one pool (its Part 2.6) — a case that looks project-specific from inside a single
-     session can still turn out to match a case sitting in a *different* project's ledger, which
-     promotes it globally instead. That's `/memory-audit`'s job, not this step's: from inside one
-     project, route on what this session can actually see.
-     (c) **a one-off fact or decision, not instructing future behaviour** — memory or
-     `decisions.md`, ungated: it records what happened, not a rule to apply going forward.
-     For (a) and (b) alike, **is it a rule yet?** — one real case is a candidate, not a rule: write
-     it to the ledger the test above picked, commit it (see the commit note above), and write
-     nothing to a rule file yet. Only a candidate whose second, contrasting case has arrived is
-     promoted, and the promotion writes the rule to its home with both cases logged in the ledger.
-     **An amendment that sharpens an existing rule needs its own second case** — it does not
-     inherit the base rule's maturity.
-     **Write `Case:` and `What a second case would need to show:` to name the actual mechanism,
-     not just the symptom.** `/memory-audit` compares a project-level candidate against other
-     projects' ledgers, potentially in a very different discipline — a vague symptom description
-     risks a false match on wording alone where the two cases don't actually share a mechanism.
-     Name what's actually going on.
-     For (a) only, **who's the actor?** — four user-scope homes (`/memory-audit` applies this
-     test from here, so it holds whatever the user's `CLAUDE.md` says): the agent editing a
-     standing doc or memory → `~/.claude/writing-standing-docs.md`; the agent or the user writing
-     a brief or prompt for an agent, or the agent verifying its checkpoint →
-     `~/.claude/writing-executor-briefs.md`; the agent proving a test can fail →
-     `~/.claude/skills/proving-tests-can-fail/SKILL.md`; the agent at any other moment →
-     `~/.claude/CLAUDE.md` § Working rules. An amendment re-derives its home
-     rather than inheriting the home of the rule it extends.
-     **Split, don't dual-write** — a candidate can have both a rule-shaped core (global or
-     project-level) and a one-off residue; if (and only if) the residue isn't already recorded in
-     the repo, route each part to its own home: the rule to whichever ledger it belongs in, the
-     residue to memory/decisions.md with a one-way reference saying where the rule went (e.g.
-     "generalised as a lesson candidate in `~/.claude/lesson-candidates.md`", or "recorded as a
-     project rule, see CLAUDE.md"). The user-scope homes and the global ledger carry no links to
-     *project* files; an origin log names the project as prose. Never write the full
-     candidate in two homes — that's the restatement-drift the canonical-plus-pointers lesson
-     exists to prevent.
+<triage_panel_schema>
+Each candidate gets its own question panel, except the three writes step 3 exempts. The question
+field opens with these lines:
 
-2. **Cross-check each against the existing docs:**
-   - `~/.claude/lesson-candidates.md` (bucket (a) candidates) or `<project root>/lesson-
-     candidates.md` (bucket (b) candidates) — **check the ledger the routing test picked first,
-     and check it for every candidate.** A first case is already parked here for many of them; if
-     today's case is the *second, contrasting* one, the outcome is a promotion, not a new entry.
-     Nothing else performs this within-session match, so skipping it leaves the pair unnoticed and
-     the gate never opens. A bucket (b) candidate is checked only against this project's own
-     ledger here — a match sitting in a different project's ledger is `/memory-audit`'s job, not
-     this step's, since this session has no visibility into other projects' files. Aging of
-     long-waiting candidates is not this step's job either way — `/memory-audit` owns that.
-   - `<project root>/decisions.md` — any architectural/workflow decision with a rationale
-   - `<memory dir>/MEMORY.md` — index of all memories
-   - Relevant individual memory files (read them if the index entry suggests a match)
-   - The candidate's user-scope home, from the actor test in step 1 — skip anything an existing
-     rule already covers; a candidate that *sharpens* an existing rule proposes an amendment to
-     it, not a duplicate entry
-   - `~/.claude/writing-standing-docs.md` — **read before writing any approved candidate**;
-     it carries the operative rules for editing standing docs and memory bodies
-     (contract-vs-snapshot, canonical-plus-pointers, replace-not-join, audience-referent), and
-     the list a new or reworded rule must pass before it is proposed
+    File:     <every path it writes: a new memory also needs its MEMORY.md line;
+               a promotion also needs its cases in the ledger's origin log>
+    Problem:  <what goes wrong, in one or two plain sentences>
+    Proposal: <what the new text would do about it>
+    Actor:    <who performs the action it governs> → <that actor's home>
+    Evidence: <number of real cases; "provisional — single observed case" if one>
+              (rule-shaped candidates only)
 
-3. **Propose each candidate for its own approval — write nothing until the user approves it.**
-   Build the list of undocumented decisions/updates from steps 1-2.
+- `Problem:` must still make sense with every identifier struck out (task numbers, filenames,
+  function names); keep identifiers as trailing pointers.
+- `Actor:` states a fact. If its home differs from `File:`, fix the routing before asking. If the
+  actor is unclear, say so.
+- The apply option's preview holds the exact text to write. The options are apply and reject.
 
-   **Then triage it — most of it should not reach the user.** For each candidate, name the future
-   moment that goes differently because this was written down. If you can't name one, drop it;
-   "they'd be marginally better informed" is not one. **Most sessions produce none, and that is
-   the expected outcome rather than a failed sweep. This is a bar, not a quota** — a genuinely
-   consequential session can yield several, and dropping a real one to hit a number is the same
-   mistake inverted. Having a valid home is not the same as being worth a decision: steps 1-2
-   settled *where* a candidate goes, and a candidate can pass that and still fail here.
+<examples>
+<example>
+    File:     <project root>/decisions.md
+    Problem:  One data source labels an item with a word our code reads as "not available yet",
+              so valid results under that label were discarded for weeks.
+    Proposal: Record why the fix is a narrow exception for that source: a second source uses a
+              near-identical label for a genuinely different state.
+    Actor:    the agent recording a shipped fix → decisions.md
+</example>
+<example>
+    File:     ~/.claude/CLAUDE.md § Working rules; ~/.claude/lesson-candidates.md (origin log)
+    Problem:  A keyword search that found nothing was reported as "it isn't there", and the claim
+              was wrong because the idea was worded differently.
+    Proposal: Promote the waiting candidate: a report that something is missing says what was
+              searched and how.
+    Actor:    the agent at any other moment → ~/.claude/CLAUDE.md § Working rules
+    Evidence: two real cases, from different projects
+</example>
+</examples>
+</triage_panel_schema>
 
-   Then go through what survives. Each candidate is asked in a question panel, laid out as
-   follows:
-   - **The question field opens with these labelled lines, in this order, with nothing before
-     them:**
+<execution_steps>
+<step number="1" name="Sweep the session">
+<intent>Catches decisions, fixes and lessons before the context clears, including any that a
+compaction already removed.</intent>
 
-         File:     <exact path this candidate would write to>
-         Problem:  <what goes wrong, plainly — one or two sentences>
-         Proposal: <what the new text would do about it>
-         Actor:    <who performs the action this candidate governs> → <that actor's home>
-         Evidence: <how many real cases> — rule-shaped candidates only; a single case is
-                   written "provisional — single observed case", since once is
-                   untested-but-plausible (the second-real-example lesson)
+From `<project root>` run `python3 ${CLAUDE_SKILL_DIR}/scripts/list_compacted_messages.py`. It
+lists the user's messages since the last `/finalise`, each marked COMPACTED or IN-CONTEXT.
+- Exit 2, or it cannot read the transcript: tell the user in one line, then sweep what you can see.
+  This is not the same as "no compaction".
+- "no compaction since the last /finalise": sweep as usual.
+- Otherwise, for each COMPACTED message that looks like a decision, feedback or a lesson, run the
+  script with `--around <line>` and read what came before and after it. Note its date and model.
+  Keep what the transcript shows separate from guesses about why. If a message is ambiguous (a new
+  preference, or a mistake by an existing standard?), put the excerpt to the user in the text that
+  ends your turn before writing anything.
 
-     `File:` leads because the point of the format is that the user never has to go looking for
-     where a candidate lands. When `File:` and the actor's home disagree, the routing is wrong
-     — settle that before asking. Some candidates are two writes and `File:` names both: a new
-     memory needs its own file *and* a `MEMORY.md` index line, and a promoted rule needs its
-     line in its home *and* its cases in the ledger's origin log.
-   - **Write `Problem:` so it survives having every identifier struck out.** Delete the task
-     numbers, keys, filenames, function and column names from your own sentence; if what
-     is left no longer says what goes wrong, the identifiers were carrying the meaning and the
-     line needs rewriting. Keep them as trailing pointers, never as the subject. **This is
-     stricter than `~/.claude/CLAUDE.md`'s general version, which lets the user's own terms
-     stand** — that assumes a reader holding the session in mind, and at session close the user
-     is triaging a queue drawn from hours of work. Brief and high-level beats precise and dense;
-     the exact wording sits in the preview pane either way.
+Then sweep the session for:
+- Decisions and the trade-offs behind them
+- Bugs fixed whose root cause is worth remembering
+- New patterns, tools or behaviours found
+- Anything that contradicts or supersedes an existing memory
+- Feedback from the user on approach, tone or process
+- Lessons: route each with `<routing_logic>`
+- Thread state in `backlog.md`. Closed: replace the Open entry with a one-line stub under Closed
+  (date, task number, title, commit, `decisions.md` pointer if it has a rationale). Advanced,
+  including a changed scope or blocker: update the entry in place with what shipped and what is
+  left. Write it without a panel (step 3) and add `backlog.md` to the write list. Never renumber
+  tasks; `decisions.md` cites them.
+- Under-explained moments: the user asked "what is X?" about a term used as if they knew it. Append
+  each to `~/.claude/under-explained-cases.md` (entry format in the file) without a panel, and
+  add it to the write list. Only unambiguous cases; "tell me more about X" is not one. At about ten
+  entries, propose re-evaluating the working rule the file serves.
+</step>
 
-     Worked pass (a fix that corrected how one status label was interpreted):
+<step number="2" name="Cross-check">
+<intent>Stops duplicates, and notices when today's case is the second one a parked lesson was
+waiting for.</intent>
 
-         File:     <project root>/decisions.md
-         Problem:  One data source labels an item with a word our code reads as "not available
-                   yet", so we discarded real, valid results under that label for weeks.
-         Proposal: Record why the fix was a narrow, source-specific exception rather than a
-                   stricter shared rule — a second source uses a near-identical label for a
-                   genuinely different state, so tightening the shared pattern would have broken
-                   that one.
-         Actor:    the agent recording a shipped fix → decisions.md
+- For every lesson, check the ledger the routing picked. If today's case is the second,
+  contrasting case for an entry there, the outcome is a promotion, not a new entry.
+- Check `<project root>/decisions.md`, `<memory dir>/MEMORY.md` and any memory file it points to.
+- Check the rule's home. A candidate that sharpens an existing rule proposes an amendment.
+- Before proposing a new or reworded rule, read `~/.claude/writing-standing-docs.md` and check the
+  rule against its "Before a new or reworded rule goes in" list.
+</step>
 
-     The rejected first draft of that `Problem:` line named the specific function, tag string,
-     and field it touched — accurate, and it said nothing at all once the identifiers were
-     struck out.
-   - **`Actor:` is stated as a fact, never argued.** Write who performs the action, not a
-     defence of the destination: "who performs the action this rule governs?" has an answer
-     that doesn't depend on where you've already decided to file it, whereas "why does this
-     belong in X?" takes X as given and invites you to argue for it. **Amendments state it
-     too** — an amendment re-derives its home, it does not inherit the home of the rule it
-     extends. Omitting the line is not permitted; if the actor is genuinely unclear, say so in
-     the line and let the user decide.
-   - The apply option's `preview` pane carries the exact text you'd write. Option labels say
-     what will happen (apply / reject), not what the candidate is — the question field has
-     already said that. One apply/reject decision per candidate.
-   - If applied: write it immediately (append to `decisions.md`, or create/update the memory
-     file + index line per the memory-writing convention), commit it if it's not a
-     memory-directory write (see the commit note above), then move to the next candidate. When
-     updating any standing doc, re-read the
-     enclosing section afterwards and remove wording the new text supersedes
-     (`writing-standing-docs.md`, "Superseding text must replace, not join").
-   - If rejected: skip it — don't write it anywhere, don't log the rejection, just move on.
-   - If there are zero candidates, say so and skip straight to step 4.
+<step number="3" name="Triage and propose">
+<intent>Spends the user's attention only on what would change a future action.</intent>
 
-4. **Reconcile work-tracking state that `/clear` will destroy.** Session state is not a save,
-   and a doc that *points at* session state saves the pointer, not the content.
-   - **If this session tracked any outstanding work outside `<project root>/backlog.md`, move it
-     there now.** That means a harness task list, a numbered plan held only in conversation, a
-     "still to do" list written into a message — anything a reader could mistake for a record.
-     Every item must end up under Open or Closed; anything that exists only in session state is
-     unsaved work, so propose it exactly as step 3 does, with the text in the preview. **State
-     what you checked and what you found, including "nothing outside the backlog" — silence
-     here is indistinguishable from not looking.**
-     (A skill step rather than a hook because this state is held in the session, not on disk —
-     no script can read it. **Deliberately names no tool**: a tool named here can be removed
-     from the harness, and the step would then fail on every run without anyone noticing. The
-     survives-`/clear` test below is the version that cannot go stale.)
-   - Check the session scratchpad directory for work-product rather than throwaway — a plan, a
-     measurement, a recovered list. Propose moving it into the repo, or state that it's
-     disposable.
-   - **Never close a gap by writing a pointer.** "See the task list" / "sub-threads are tracked
-     elsewhere" is the failure, not the fix: the durable file must carry the content.
-   Applies to any future volatile surface, not just these two — the test is "does this survive
-   `/clear`?", asked of anything that records outstanding work.
+For each candidate, name the future moment that goes differently because it was written down. If
+you can't, drop it. Most sessions produce nothing, which is a normal result; don't drop a real one
+to keep the count low. Ask about each survivor using `<triage_panel_schema>`. Write nothing until
+it is approved.
+Three writes skip the panel because they record rather than instruct: a first case parked in a
+ledger, an under-explained entry, and a backlog thread closed or updated to match what this session
+committed. List each in step 7's report.
+- Applied: write it, add it to the write list, then re-read the enclosing section and remove
+  wording the new text supersedes.
+- Rejected: move on and log nothing.
+</step>
 
-5. **Run the deterministic checks** — three scripts; one gates, two report:
-   - `python3 ${CLAUDE_SKILL_DIR}/scripts/check_memory_index.py <memory dir> <project root>`
-     It checks the "every memory file ↔ exactly one MEMORY.md index line" invariant
-     deterministically, reports MEMORY.md
-     against its load limits — only the first 200 lines **or 25 KB, whichever comes first**, is
-     loaded at session start; the rest is silently dropped (**bytes bind first here**, long index
-     lines, so watch that percentage, not the line count) — then resolves every `[[link]]`
-     citation against the memory dir's filenames: inside memory-file bodies, and inside every
-     `*.md` in the repo. Citations inside code spans and fenced blocks are
-     ignored, so writing about the syntax never trips it. All of it gates: non-zero exit = fix
-     the listed mismatches, over-limit bytes, or dangling citations now, before ending the
-     session, then re-run it.
-   - `python3 ${CLAUDE_SKILL_DIR}/scripts/check_thread_state.py --repo <project root>
-     --backlog <project root>/backlog.md`
-     It **reports and never gates — it always exits 0**. It prints three sections: task refs found
-     in recent commits against each task's current `backlog.md` section, declared `blocked by #N`
-     dependencies for review, and `Next up` block staleness (commits since its basis commit).
-     **Every flagged task requires an explicit response — "still correct" is a valid response,
-     silence is not.** That requirement is the forcing function here, chosen deliberately instead
-     of a non-zero exit: a crying-wolf gate on a heuristic just trains the reader to ignore it.
-     Skip this step if `<project root>/backlog.md` doesn't exist yet.
-   - `python3 ${CLAUDE_SKILL_DIR}/scripts/context_budget_report.py --project-claude
-     <project root>/CLAUDE.md --memory-index <memory dir>/MEMORY.md --ledger
-     ~/.claude/lesson-candidates.md --writing-standing-docs ~/.claude/writing-standing-docs.md
-     --writing-executor-briefs ~/.claude/writing-executor-briefs.md --history <project
-     root>/context_budget_log.csv`
-     It **reports and never gates — it always exits 0**, and writes one row to
-     `<project root>/context_budget_log.csv` per calendar day. Prints: lesson candidates in
-     `~/.claude/lesson-candidates.md` awaiting a second case (count + oldest age in days);
-     rules across three user-scope homes (`~/.claude/CLAUDE.md` § Working rules,
-     `writing-standing-docs.md`, `writing-executor-briefs.md`) still carrying a "Provisional" single-case marker;
-     per-file and total bytes of the three always-loaded surfaces (`~/.claude/CLAUDE.md`,
-     `<project root>/CLAUDE.md`, `MEMORY.md`); and the total's delta against the previous logged
-     reading; then **bookkeeping in those three files**, each item with its line number: a dated
-     note in brackets (`(2026-08-10, task 4: ...)`), the word "Provisional", "cold-tested" in any
-     case, and a `CLAUDE.md` longer than the 200 lines Claude Code's documentation recommends
-     (longer files consume more context and reduce adherence). A dated note on a standing
-     permission (its bullet says "authorized" or "authorised") is not listed, and `MEMORY.md` is
-     not length-checked here. When there is nothing to list it prints `none`. **Every listed item
-     needs an explicit response — move it out (to the project's decision log or the lesson
-     ledger's origin log) or say why it stays; silence is not one**, the same rule as for
-     `check_thread_state.py`'s flags. **The only limit that gates anywhere in this check is
-     MEMORY.md's existing 200-line / 25,600-byte limit** (enforced above, by
-     `check_memory_index.py` — this script reports its bytes but does not re-gate them). The
-     200-line `CLAUDE.md` figure is the documentation's own, not one picked here, and it is only
-     listed, never gated on; the byte figures are a growth log, not a budget check, until the user
-     picks a line from the observed range.
+<step number="4" name="Save outstanding work">
+<intent>Moves work tracked only in the session into the backlog before `/clear` erases it.</intent>
 
-6. **Write/replace the `Next up` block in `backlog.md`.** The live block at the top of that file
-   (after the intro, before `## Open`) is the worked example of the shape — read it rather than
-   restating the template here; two copies of one format is a drift site. Requirements: name 1–3
-   threads, each with a one-line rationale for why it is next; list decisions awaiting the user;
-   carry today's date and a basis line that names the latest commit as "Basis: commits through
-   `<hash>`" (step 5's staleness check reads exactly that form) and lists the Open threads as of
-   today; and **replace the block in full, never append** — appending turns it into the append-only
-   ledger this file exists to avoid. Write it with the script, never by editing the file: pipe the
-   whole new block, from its `## Next up` heading through its closing `---` line, into
-   `python3 ${CLAUDE_SKILL_DIR}/scripts/write_next_up.py --backlog <project root>/backlog.md`,
-   using a quoted heredoc (`<<'EOF'`) so the block's backticks reach it unchanged. It finds the
-   old block's edges itself, and refuses, leaving the file untouched, unless the result has
-   exactly one `Next up` block, ends with the old block's last line and changes nothing outside
-   it. On a refusal, fix the block and run it again. Commit it (see the commit note above) — this
-   is a `<project root>` write, push included once pushing is confirmed or pre-authorized. Skip
-   this step if `backlog.md` doesn't exist yet.
+Anything recording outstanding work that won't survive `/clear` (a harness task list, a plan or a
+to-do list held only in the conversation) goes into `backlog.md` under Open or Closed. Propose each
+move with apply/reject and the exact text in the preview. Write the content, never a pointer such as
+"see the task list". Check the scratchpad for work products (a plan, a measurement) and propose
+moving them into the repo, or say they are disposable. State what you checked and what you found,
+including "nothing outside the backlog".
+</step>
 
-7. **Report what you did** — list each candidate and its outcome (applied + file touched, or
-   rejected), the reconcile result from step 4, the results of all three step-5 checks (the
-   index-check result; the thread-state report together with your response to each flagged
-   task; and the context-budget report), and the `Next up` block written in step 6. **Confirm every
-   non-memory write from this run was committed** (`git status` in each of the two that is a git
-   repo, not just recall; for one that isn't, say its writes are saved but not committed), name
-   any memory-directory writes as filesystem-only per the commit note above, and state each
-   repo's push status — pushed (and whether on the user's say-so this run or a `CLAUDE.md`
-   pre-authorization), or left uncommitted/unpushed for the user.
+<step number="5" name="Run the checks">
+<intent>Catches index, backlog and context-size problems that code can find.</intent>
 
-## What not to record
+Answer every item a report lists: fix it, move it, or say why it stays. "Still correct" is an
+answer; silence is not.
+1. `python3 ${CLAUDE_SKILL_DIR}/scripts/check_memory_index.py <memory dir> <project root>`
+   Gates: on a non-zero exit, fix what it lists and re-run until it passes.
+2. `python3 ${CLAUDE_SKILL_DIR}/scripts/check_thread_state.py --repo <project root> --backlog
+   <project root>/backlog.md` Reports only. Skip if there is no `backlog.md`.
+3. `python3 ${CLAUDE_SKILL_DIR}/scripts/context_budget_report.py --project-claude <project
+   root>/CLAUDE.md --memory-index <memory dir>/MEMORY.md --ledger ~/.claude/lesson-candidates.md
+   --writing-standing-docs ~/.claude/writing-standing-docs.md --writing-executor-briefs
+   ~/.claude/writing-executor-briefs.md --history <project root>/context_budget_log.csv`
+   Reports only. Move each bookkeeping item it lists to the decision log or the ledger's origin log,
+   or say why it stays. Add `context_budget_log.csv` to the write list if the script wrote to it.
+</step>
 
-- Ephemeral task detail (specifics checked, values found during routine work)
-- Things already in decisions.md or memory with no new information
-- Code patterns or file structure (derivable from the codebase)
-- Git history (already in commits)
-- Mis-routed lessons: before writing a lesson anywhere, apply the routing test and the actor test
-  in step 1's "Lesson opportunities" bullet.
+<step number="6" name="Replace the Next up block">
+<intent>Leaves the next session a current plan.</intent>
 
-## Scope
+Skip if there is no `backlog.md`. The block now at the top of `backlog.md` shows the shape. The new
+block names 1–3 next threads, each with a one-line reason; lists decisions awaiting the user; and
+carries today's date and a basis line naming the latest commit as "Basis: commits through `<hash>`"
+(step 5's staleness check reads exactly that form), with the Open threads. Pipe the whole block,
+from `## Next up` through its closing `---`, into the script with a quoted heredoc, and never edit
+the file by hand:
 
-Only this session's context — not a full audit of all docs. The goal is to capture
-what would otherwise be lost when the context window clears.
+    python3 ${CLAUDE_SKILL_DIR}/scripts/write_next_up.py --backlog <project root>/backlog.md <<'EOF'
 
+If it refuses, fix the block and run it again. Add `backlog.md` to the write list.
+</step>
+
+<step number="7" name="Commit, push, report">
+<intent>Commits exactly this run's changes, as one commit per repo.</intent>
+
+1. In each repo, stage only the write-list paths that belong to it (never `-A`, never everything
+   `git status` shows), and commit with a message listing what was applied.
+2. Push per `<global_constraints>`.
+3. Run `git status` in each repo to confirm every write-list path is committed.
+4. Report: each candidate and its outcome (file written, or rejected); each first case parked, each
+   under-explained entry and each backlog thread closed or updated, written without a panel; the
+   step 4 result; each check's result with your answers; the new Next up block; memory writes,
+   named as saved but not committed; and each repo's push status (pushed on the user's say-so or a
+   `CLAUDE.md` pre-authorization, or left for the user).
+</step>
+</execution_steps>
+
+Don't record routine task detail, anything already recorded with nothing new, or what the code or
+git history already shows. Scope is this session only.
