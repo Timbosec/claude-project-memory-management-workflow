@@ -81,6 +81,10 @@
       {
         "sha256": "3c023fc8df19204815fff58583a37ebc4ec7716d59c271fcd7e908deeadfd748",
         "note": ""
+      },
+      {
+        "sha256": "8cbd3b964ddb2c267a11a6ac9f01792e9592c8fb8434c02836be4065c401ffa4",
+        "note": "Now also covers saying what a source says or doesn't say, and names a summary of a source, a sub-agent's or your own, as a copy: read the source itself before saying what it contains."
       }
     ],
     "high-level-answers": [
