@@ -437,6 +437,10 @@
       {
         "sha256": "67b91dd2e90adca7a4cfda0afe621a795fdac24c2340b8305d2d18542ddc20d1",
         "note": ""
+      },
+      {
+        "sha256": "d0040c04812bb479dd8005774d9b21725fb890fe021d11eab13f566d807f4339",
+        "note": "The pointer to /finalise's routing test now names its routing table, where the shortened skill keeps it."
       }
     ],
     "skills/bootstrap-project/templates/project-CLAUDE.md": [
@@ -483,6 +487,10 @@
       {
         "sha256": "fd31ad85f77a921f9c74f8d27c9f144760e8a6a42975c0801ef2ca7d00acf3e8",
         "note": "Part 1 gains a step that lists the bundle rules the user edited in place and offers to move each addition into a rule of its own, checking its evidence and the rule-writing list first; the output plan lists them."
+      },
+      {
+        "sha256": "89ba986e6ca1bfb300ec766a7fdf8cd129361fa0b999566234c109488d3a7804",
+        "note": "The pointer to the actor test now names /finalise's routing section, where the shortened skill keeps it."
       }
     ],
     "hooks/remind_finalise.py": [
@@ -521,6 +529,10 @@
       {
         "sha256": "59876f4b6a182cc8dd06e62cfefdfb9848de40f3376c515a82866c003862fb50",
         "note": "The \"Would live in\" field no longer offers the retired prompt-lessons.md, and the capture section names /finalise's renamed \"Lesson opportunities\" bullet."
+      },
+      {
+        "sha256": "e5459524bdc076f6f0d66922c3ca86231de93abcd1eaf72cb21a2ae297b0104a",
+        "note": "The definition of a case now points at /finalise's routing section, where the shortened skill keeps it."
       }
     ],
     "under-explained-cases.md": [

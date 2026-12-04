@@ -25,9 +25,9 @@ User-scope rule homes — standing rules, and they go stale like any other doc:
                                           agent, or the agent verifying its work)
   - ~/.claude/skills/proving-tests-can-fail/SKILL.md (the agent proving a test can fail)
   ~/.claude/CLAUDE.md appears twice on purpose — audited as an instruction file above, and as
-  a rule home here. The actor test that assigns a rule to one of these is stated in `/finalise`
-  step 1 (`~/.claude/skills/finalise/SKILL.md`, "who's the actor?"); apply it from there, don't
-  re-derive it.
+  a rule home here. The actor test that assigns a rule to one of these is stated in `/finalise`'s
+  routing section (`~/.claude/skills/finalise/SKILL.md`, `<routing_logic>`, "Actor's home"); apply
+  it from there, don't re-derive it.
 Lesson ledgers — not rule homes; nothing in them is in force. Audit per Part 2.6, not Part 2:
   - ~/.claude/lesson-candidates.md    (first cases awaiting a second; origin logs of promoted rules)
   - <repo>/lesson-candidates.md       (this project's own ledger, if it has one — same schema,
