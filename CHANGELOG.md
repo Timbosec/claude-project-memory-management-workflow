@@ -1,5 +1,45 @@
 # Changelog
 
+## 2026-12-04
+
+**Changed**
+- `/finalise`, the session-close review, is rewritten at about half its former length: each step
+  opens with one line saying what it is for, the agent copies a checklist of the steps and ticks
+  them off, and the rules for where a lesson goes are a short table. Reviewed against Claude
+  Code's [skills page](https://code.claude.com/docs/en/skills) and Anthropic's
+  [skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices).
+  Why: `/finalise` stays in the conversation once it runs, so its length would cost context on
+  every later turn, and after Claude Code compacts a long conversation it keeps only the start of
+  a skill, so rules late in the old `/finalise` could be lost.
+  If you have edited your copy of `/finalise`, the upgrade shows you the differences and asks
+  whether to keep yours, take the new one or merge them.
+- `/finalise` now saves each approved change as it goes and commits once per repository at the
+  end, staging only the files that run wrote. Why: one commit per change would leave a string of
+  small commits after every session, and committing everything uncommitted would sweep in work
+  that had nothing to do with the session. A session that ends before the last step leaves its
+  changes saved but uncommitted.
+- Three kinds of record no longer ask for your approval during `/finalise`, and each is listed in
+  its final report instead: a lesson seen for the first time, parked to wait for a second case; a
+  moment where you had to ask what something meant; and a worklist task closed or updated to match
+  what the session committed. Why: each records what already happened rather than adding an
+  instruction, so a question for each one would cost you a step without anything to decide.
+- The rule in `CLAUDE.md` on checking claims against their source now also covers saying what a
+  document says or doesn't say, and treats a summary of a document, whether a helper agent's or
+  the agent's own, as a copy: the agent reads the document itself. Why: a summary can leave
+  something out, and an agent working from one would tell the user a document doesn't say
+  something it does. The upgrade asks you about this rule, as it does for every changed rule.
+
+**Fixed**
+- `under-explained-cases.md`, the log of moments where you had to ask what something meant, now
+  shows the format of an entry. Why: `/finalise` tells the agent to follow the format in that file,
+  but the file had none, so each agent would make up its own and the entries couldn't be compared
+  later.
+- Two statements in the rule files are corrected. `writing-standing-docs.md` now says forceful
+  wording ("CRITICAL: you MUST…") *can* make Claude apply a rule where it doesn't belong, not that
+  it always does. `writing-executor-briefs.md` no longer says Git's discard commands always throw
+  away whole files, since with `-p` they work part by part; its advice is unchanged. Why: both were
+  stated more strongly than their sources support, and an agent would take them as fact.
+
 ## 2026-11-19
 
 **Changed**
