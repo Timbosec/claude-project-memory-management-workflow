@@ -251,6 +251,10 @@
       {
         "sha256": "3a840e50246f20ab6ac2ebe9d0bfea7072288e247fc01780287babcb73a539a5",
         "note": "The calm-wording line now says forceful wording can make Claude apply a rule where it doesn't belong, rather than that it always does: Anthropic's guidance gives that as a risk on some models, and suggests stronger wording for a rule that is being skipped."
+      },
+      {
+        "sha256": "d3cf9ff2f386a0bf93bfc9813f8b020bc5eb612f5f662cbc2dc6bddce29bb757",
+        "note": "The cold-test rule now says to run each case of a reworded rule against the old wording too, and to rewrite or drop a case the old wording already passes, since such a case cannot show that the change did anything."
       }
     ],
     "writing-executor-briefs.md": [

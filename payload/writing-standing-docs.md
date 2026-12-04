@@ -43,7 +43,9 @@ there.
   act on the rule, never whether the rule is clear:** that question invites a yes. Run it with the
   `cold-test` agent, which starts without the user's and the project's `CLAUDE.md` files; an agent
   of any other type holds them, so its pass can come from a rule already there. Where that agent
-  isn't installed, say in the result that the agent held the always-loaded rules.
+  isn't installed, say in the result that the agent held the always-loaded rules. For a reworded
+  rule, run each case against the old wording too, and rewrite or drop a case the old wording
+  already passes: it cannot show that the change did anything.
 - **In an agent-facing file, "you" is the agent.** The human is "the user", third
   person. De-personalising a file ("make this project-agnostic") can silently invert an
   approval gate — "await your approval" hands a human-in-the-loop check to the agent
