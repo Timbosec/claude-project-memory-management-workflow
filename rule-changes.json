@@ -243,6 +243,10 @@
       {
         "sha256": "d1c73c744ecbd217d2c041dbc12dca933471564a8dc2048735bee9dbaa737ddd",
         "note": "The cold-test rule now says to run the test with the cold-test agent, which starts without your CLAUDE.md files; an agent of any other type holds them, so its pass can come from a rule already there. Where that agent is not installed, the result should say the agent held the always-loaded rules."
+      },
+      {
+        "sha256": "3a840e50246f20ab6ac2ebe9d0bfea7072288e247fc01780287babcb73a539a5",
+        "note": "The calm-wording line now says forceful wording can make Claude apply a rule where it doesn't belong, rather than that it always does: Anthropic's guidance gives that as a risk on some models, and suggests stronger wording for a rule that is being skipped."
       }
     ],
     "writing-executor-briefs.md": [

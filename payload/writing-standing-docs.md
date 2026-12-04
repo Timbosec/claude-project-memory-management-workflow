@@ -81,7 +81,7 @@ Check the rule against each line and fix what fails before proposing it. The sam
   step. Ordinary words can vary.
 - **Its wording is calm and concrete.** Write it as a plain instruction ("Use this tool
   when…"), not a forceful one ("CRITICAL: you MUST use this tool…"), and leave out catch-all
-  nudges such as "if in doubt, do X": forceful wording makes Claude apply a rule where it
+  nudges such as "if in doubt, do X": forceful wording can make Claude apply a rule where it
   doesn't belong. Emphasis (capitals, bold on a single word, or words like CRITICAL, MUST or
   IMPORTANT) is a fix for one rule that sessions show being skipped: add it to that line alone,
   since emphasis on many lines makes none stand out. A rule that must hold every time goes in a
