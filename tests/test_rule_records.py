@@ -188,7 +188,8 @@ class RecordFileRefusalTest(RuleRecordCase):
         self.ok("record-rule", "lesson-routing", "--decision", "taken")
         self.ok("record-rule", "end-of-turn-text", "--decision", "taken")
         self.ok("record-rule", "write-for-readers", "--decision", "taken")
-        for rid in ("search-silence", "say-what-you-searched", "self-carrying-sentences",
+        for rid in ("search-silence", "say-what-you-searched", "verify-at-source",
+                    "self-carrying-sentences",
                     "observable-vs-inferred", "rule-into-code", "second-real-example",
                     "existence-vs-magnitude", "measure-reach"):
             self.ok("record-rule", rid, "--decision", "taken")
@@ -219,7 +220,8 @@ class RecordFileRefusalTest(RuleRecordCase):
         self.ok("record-rule", "lesson-routing", "--decision", "taken")
         self.ok("record-rule", "end-of-turn-text", "--decision", "taken")
         self.ok("record-rule", "write-for-readers", "--decision", "taken")
-        for rid in ("search-silence", "say-what-you-searched", "observable-vs-inferred",
+        for rid in ("search-silence", "say-what-you-searched", "verify-at-source",
+                    "observable-vs-inferred",
                     "rule-into-code", "second-real-example", "existence-vs-magnitude", "measure-reach"):
             self.ok("record-rule", rid, "--decision", "taken")
         rules = self.record()["rules"]
