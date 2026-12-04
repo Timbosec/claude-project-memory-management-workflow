@@ -28,6 +28,11 @@
   the agent's own, as a copy: the agent reads the document itself. Why: a summary can leave
   something out, and an agent working from one would tell the user a document doesn't say
   something it does. The upgrade asks you about this rule, as it does for every changed rule.
+- When the agent tests a reworded rule by handing it to a fresh agent, it now runs each test case
+  against the old wording too, and rewrites or drops a case the old wording already passes
+  (`writing-standing-docs.md`). Why: a case the old wording already passes would pass whether or
+  not the rewording changed anything, so the user would be shown a passing test for an edit that
+  may have done nothing.
 
 **Fixed**
 - `under-explained-cases.md`, the log of moments where you had to ask what something meant, now
