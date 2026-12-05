@@ -373,6 +373,129 @@ class RemovedRuleTest(unittest.TestCase):
                 self.assertEqual(raised(base, rule("a", "- one"), records), [("b", "removed")])
 
 
+IN_FILE = "already in your CLAUDE.md word for word"
+NOT_IN_FILE = "its old wording is not in your CLAUDE.md word for word"
+
+
+def marked(base, bundle, user_text, records=None):
+    """The raised rules, marked against the user's file text the way an install marks them."""
+    items = install.rules_to_raise(base, bundle, records or {})
+    install.mark_rules_in_file(items, user_text)
+    return items
+
+
+class RuleInFileTest(unittest.TestCase):
+    """A raised rule is noted when the user's CLAUDE.md already holds its wording as a whole
+    bullet, after the ID tag is stripped and whitespace collapsed. It stays listed either way."""
+
+    OLD = "- **Check the source.** Verify each claim against the thing that produced it."
+    NEW = ("- **Check the source before you repeat it.** Verify each claim against the thing "
+           "that produced it, never a copy.")
+    # NEW as a user might hold it: no ID tag, wrapped onto other lines, extra spaces.
+    NEW_REWRAPPED = ("- **Check the source before you\n  repeat it.** Verify each claim "
+                     "against   the thing\n  that produced it, never a copy.\n")
+
+    def changed_line(self, user_text):
+        (item,) = marked(rule("a", self.OLD), rule("a", self.NEW), user_text)
+        return install.rule_line(item)
+
+    def test_new_wording_rewrapped_and_without_its_tag_gets_the_note(self):
+        user = "# My rules\n\n- a rule of my own\n" + self.NEW_REWRAPPED + "- another of mine\n"
+        self.assertEqual(self.changed_line(user), "a (changed; %s)" % IN_FILE)
+
+    def test_new_wording_with_its_tag_gets_the_note(self):
+        user = "# My rules\n\n- a rule of my own\n" + rule("a", self.NEW)
+        self.assertEqual(self.changed_line(user), "a (changed; %s)" % IN_FILE)
+
+    def test_a_clause_the_user_added_means_no_note(self):
+        user = rule("a", self.NEW + " Unless the user says otherwise.")
+        self.assertEqual(self.changed_line(user), "a (changed)")
+
+    def test_the_old_wording_in_the_file_means_no_note(self):
+        self.assertEqual(self.changed_line(rule("a", self.OLD)), "a (changed)")
+
+    def test_a_new_rule_absent_from_the_file_gets_no_note(self):
+        base = rule("x", "- one")
+        bundle = rule("x", "- one") + rule("b", self.NEW)
+        (item,) = marked(base, bundle, rule("x", "- one") + "- something else entirely\n")
+        self.assertEqual(install.rule_line(item), "b (new)")
+        (item,) = marked(base, bundle, rule("x", "- one") + self.NEW_REWRAPPED)
+        self.assertEqual(install.rule_line(item), "b (new; %s)" % IN_FILE)
+
+    def test_wording_found_only_inside_a_longer_bullet_gets_no_note(self):
+        # The whole rule, as a sub-bullet of one of the user's own: not a bullet of its own.
+        user = "- My checklist before reporting:\n  " + self.NEW + "\n  - and one more\n"
+        self.assertIn(self.NEW, user)
+        self.assertEqual(self.changed_line(user), "a (changed)")
+
+    def test_a_removed_rule_still_in_the_file_gets_no_absence_note(self):
+        base = rule("x", "- one") + rule("b", self.OLD)
+        (item,) = marked(base, rule("x", "- one"), "- **Check the source.** Verify each claim\n"
+                                                    "  against the thing that produced it.\n")
+        self.assertEqual(install.rule_line(item), "b (removed from the bundle)")
+
+    def test_a_removed_rule_gone_from_the_file_gets_the_absence_note(self):
+        base = rule("x", "- one") + rule("b", self.OLD)
+        for user in ("- one\n", rule("b", self.NEW), rule("b", self.OLD + " And more.")):
+            with self.subTest(user=user):
+                (item,) = marked(base, rule("x", "- one"), user)
+                self.assertEqual(install.rule_line(item),
+                                 "b (removed from the bundle; %s)" % NOT_IN_FILE)
+
+    def test_a_removed_rule_from_a_base_without_ids_is_matched_the_same_way(self):
+        base = "- one\n" + self.OLD + "\n"
+        (item,) = marked(base, rule("x", "- one"), self.OLD + "\n")
+        self.assertEqual(install.rule_line(item), "(no ID) %s (removed from the bundle)"
+                         % self.OLD)
+        (item,) = marked(base, rule("x", "- one"), "- one\n")
+        self.assertEqual(install.rule_line(item), "(no ID) %s (removed from the bundle; %s)"
+                         % (self.OLD, NOT_IN_FILE))
+
+    def test_a_dropped_changed_rule_in_the_file_gets_the_note(self):
+        records = {"a": record("dropped", rule("a", self.OLD), "not for me")}
+        (item,) = marked(rule("a", self.OLD), rule("a", self.NEW), self.NEW_REWRAPPED, records)
+        self.assertEqual(install.rule_line(item), 'a (dropped earlier: "not for me"; the bundle '
+                                                  'has changed it since; %s)' % IN_FILE)
+
+    def test_no_user_file_prints_every_status_as_before(self):
+        base = rule("a", self.OLD) + rule("d", "- dropped one") + rule("x", "- gone")
+        bundle = rule("a", self.NEW) + rule("d", "- dropped one, reworded") + rule("b", "- new")
+        records = {"d": record("dropped", rule("d", "- dropped one"), "no")}
+        items = marked(base, bundle, None, records)
+        self.assertEqual([install.rule_line(i) for i in items],
+                         ["a (changed)", 'd (dropped earlier: "no"; the bundle has changed it '
+                                         'since)', "b (new)", "x (removed from the bundle)"])
+        self.assertFalse(any("in_file" in i for i in items))
+        text = install.rules_file_text(items)
+        self.assertNotIn("CLAUDE.md word for word", text)
+        self.assertEqual(text, install.rules_file_text(
+            install.rules_to_raise(base, bundle, records)))
+
+    def test_the_rules_file_says_the_same_on_the_line_after_the_status(self):
+        base = rule("a", self.OLD) + rule("x", "- gone")
+        items = marked(base, rule("a", self.NEW), self.NEW_REWRAPPED)
+        text = install.rules_file_text(items)
+        self.assertIn("== a (changed; %s) ==\nStatus: changed\nAlready in your CLAUDE.md word "
+                      "for word.\n" % IN_FILE, text)
+        self.assertIn("== x (removed from the bundle; %s) ==\nStatus: removed\nIts old wording "
+                      "is not in your CLAUDE.md word for word.\n" % NOT_IN_FILE, text)
+
+    def test_the_note_decides_nothing(self):
+        base = rule("a", self.OLD) + rule("x", "- gone")
+        bundle = rule("a", self.NEW) + rule("b", "- brand new")
+        user = self.NEW_REWRAPPED + "- brand new\n"
+        plain = install.rules_to_raise(base, bundle, {})
+        noted = marked(base, bundle, user)
+        self.assertEqual([install.rule_line(i) for i in noted],
+                         ["a (changed; %s)" % IN_FILE, "b (new; %s)" % IN_FILE,
+                          "x (removed from the bundle; %s)" % NOT_IN_FILE])
+        self.assertEqual([(i["id"], i["status"]) for i in noted],
+                         [(i["id"], i["status"]) for i in plain])
+        self.assertEqual([i["id"] for i in install.undecided_rules(noted)], ["a", "b"])
+        self.assertEqual([i["id"] for i in install.undecided_rules(noted)],
+                         [i["id"] for i in install.undecided_rules(plain)])
+
+
 class PayloadTagsTest(unittest.TestCase):
 
     def test_no_new_id_equals_a_tag_used_in_another_payload_file(self):

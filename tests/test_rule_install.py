@@ -25,6 +25,12 @@ install.run_tests = lambda target, test_files: []
 
 NEEDS = "Needs a decision (existing file differs, left as it is): "
 SECTION = "Rules in CLAUDE.md that need a decision: "
+# What the summary and the rules file add when the user's file already holds a raised rule's
+# new wording, or no longer holds a removed rule's old wording, as a whole bullet.
+IN_FILE = "already in your CLAUDE.md word for word"
+NOT_IN_FILE = "its old wording is not in your CLAUDE.md word for word"
+# The user's file (the shipped one plus a rule of their own) holds search-silence word for word.
+SEARCH_LINE = "  search-silence (changed; %s)\n" % IN_FILE
 
 
 def read(path):
@@ -154,7 +160,7 @@ class BundleChangeTest(RuleInstallCase):
     def test_only_the_changed_rule_is_raised(self):
         out = self.ok()
         self.assertIn(NEEDS + "0", out)
-        self.assertIn(SECTION + "1\n  search-silence (changed)\n", out)
+        self.assertIn(SECTION + "1\n" + SEARCH_LINE, out)
         rules_file = self.t("workflow-bundle/changes/CLAUDE.md.rules")
         self.assertIn("  old and new wording of each: %s\n" % rules_file, out)
         self.assertFalse(os.path.exists(self.t("workflow-bundle/changes/CLAUDE.md.diff")))
@@ -164,7 +170,7 @@ class BundleChangeTest(RuleInstallCase):
     def test_the_rules_file_shows_each_rule_with_old_and_new_wording(self):
         self.ok()
         text = read(self.t("workflow-bundle/changes/CLAUDE.md.rules"))
-        self.assertIn("== search-silence (changed) ==", text)
+        self.assertIn("== search-silence (changed; %s) ==" % IN_FILE, text)
         self.assertIn("Status: changed", text)
         old, new = text.index("Old wording:"), text.index("New wording:")
         self.assertLess(old, new)
@@ -177,7 +183,7 @@ class BundleChangeTest(RuleInstallCase):
         before = snapshot(self.target)
         out = self.ok("--dry-run")
         self.assertEqual(snapshot(self.target), before)
-        self.assertIn(SECTION + "1\n  search-silence (changed)\n", out)
+        self.assertIn(SECTION + "1\n" + SEARCH_LINE, out)
         self.assertNotIn("old and new wording", out)
         self.assertNotIn(".rules", out)
 
@@ -223,7 +229,7 @@ class BundleChangeTest(RuleInstallCase):
         self.save_record(record)
         out = self.ok()
         self.assertIn('  search-silence (dropped earlier: "it conflicts with my own search '
-                      'rule"; the bundle has changed it since)\n', out)
+                      'rule"; the bundle has changed it since; %s)\n' % IN_FILE, out)
         text = read(self.t("workflow-bundle/changes/CLAUDE.md.rules"))
         self.assertIn("Status: dropped-changed", text)
         self.assertIn("it conflicts with my own search rule", text)
@@ -241,8 +247,84 @@ class BundleChangeTest(RuleInstallCase):
                                "  → `[deleted-rule]`\n"
         self.last_had(extra)
         out = self.ok()
-        self.assertIn(SECTION + "1\n  deleted-rule (removed from the bundle)\n", out)
+        self.assertIn(SECTION + "1\n  deleted-rule (removed from the bundle; %s)\n" % NOT_IN_FILE,
+                      out)
         self.ok("record", "CLAUDE.md", "--decision", "merged")  # removed never blocks
+
+
+class RuleInFileNoteTest(RuleInstallCase):
+    """The listing notes a raised rule the user's CLAUDE.md already holds word for word, and a
+    removed rule whose old wording it no longer holds. The note decides nothing."""
+
+    TAG = "\n  → `[search-silence]`"
+
+    def setUp(self):
+        super().setUp()
+        self.user_edits()
+        self.last_had(self.reworded())
+
+    def rules_file(self):
+        return read(self.t("workflow-bundle/changes/CLAUDE.md.rules"))
+
+    def raw(self, rel):
+        with open(self.t(rel), "rb") as f:
+            return f.read()
+
+    def extend_users_copy(self):
+        """Add a clause of the user's own to their copy of search-silence."""
+        text = read(self.t("CLAUDE.md"))
+        self.assertEqual(text.count(self.TAG), 1)
+        with open(self.t("CLAUDE.md"), "w", encoding="utf-8") as f:
+            f.write(text.replace(self.TAG, " Ask me before searching." + self.TAG))
+
+    def test_the_summary_line_and_the_rules_file_both_carry_the_note(self):
+        out = self.ok()
+        self.assertIn(SECTION + "1\n" + SEARCH_LINE, out)
+        self.assertIn("== search-silence (changed; %s) ==\nStatus: changed\nAlready in your "
+                      "CLAUDE.md word for word.\n" % IN_FILE, self.rules_file())
+
+    def test_a_copy_the_user_extended_with_a_clause_gets_no_note(self):
+        self.extend_users_copy()
+        out = self.ok()
+        self.assertIn(SECTION + "1\n  search-silence (changed)\n", out)
+        self.assertNotIn("word for word", out)
+        text = self.rules_file()
+        self.assertIn("== search-silence (changed) ==\nStatus: changed\nWhy the bundle changed it:", text)
+        self.assertNotIn("word for word", text)
+
+    def test_a_removed_rule_still_in_the_file_gets_no_absence_note(self):
+        gone = "- a rule the bundle later deleted\n  with a second line\n  → `[deleted-rule]`\n"
+        self.last_had(self.shipped + gone)
+        with open(self.t("CLAUDE.md"), "a", encoding="utf-8") as f:
+            f.write("- a rule the bundle later deleted with a second line\n")
+        out = self.ok()
+        self.assertIn(SECTION + "1\n  deleted-rule (removed from the bundle)\n", out)
+        self.assertNotIn("word for word", out)
+        self.assertNotIn("word for word", self.rules_file())
+
+    def test_the_note_decides_nothing(self):
+        self.ok()  # a first real run: whatever it records, the run after must change nothing
+        files = ("CLAUDE.md", "workflow-bundle/install-record.json")
+        before = {rel: self.raw(rel) for rel in files}
+        out = self.ok()
+        self.assertIn(SECTION + "1\n" + SEARCH_LINE, out)
+        self.assertEqual({rel: self.raw(rel) for rel in files}, before)
+        self.assertEqual(self.record()["rules"], {})
+        # still undecided: recording the file is refused, naming the rule
+        code, _out, err = self.run_install("record", "CLAUDE.md", "--decision", "merged")
+        self.assertEqual(code, 2)
+        self.assertIn("still has rules that need a decision: search-silence.", err)
+        self.assertEqual({rel: self.raw(rel) for rel in files}, before)
+        # what is pending, marked against the user's file, is still undecided
+        manifest = install.load_manifest()
+        entry = install.shared_entry(manifest)
+        items = install.pending_rules(install.load_record(self.target), self.target, entry)
+        install.mark_rules_in_file(items, read(self.t("CLAUDE.md")))
+        self.assertEqual([i["id"] for i in install.undecided_rules(items)], ["search-silence"])
+        # the same rules and count as when the user's copy differs and no note shows
+        self.extend_users_copy()
+        plain = self.ok()
+        self.assertIn(SECTION + "1\n  search-silence (changed)\n", plain)
 
 
 def indented(text):
@@ -282,7 +364,7 @@ class RulesFileVerbatimTest(RuleInstallCase):
         self.assertNotEqual(old, self.shipped)
         self.last_had(old)
         out = self.ok()
-        self.assertIn("  second-real-example (changed)\n", out)
+        self.assertIn("  second-real-example (changed; %s)\n" % IN_FILE, out)
         start = self.shipped.index("- Before a fix or lesson becomes a standing rule")
         bullet = self.shipped[start:self.shipped.index("- A defect's")].rstrip()
         text = self.rules_file()

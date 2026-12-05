@@ -36,12 +36,16 @@ has removed, and that the user has not decided on, are listed in the summary und
 CLAUDE.md that need a decision", and the old and new wording of each is written to
 workflow-bundle/changes/CLAUDE.md.rules. A rule the user dropped earlier stays dropped when the
 bundle rewords it: the summary shows the recorded reason, and it is the agent's call whether
-the new wording answers it. When nothing is left to decide, the record is refreshed to the
-current bundle version silently. An edit to the file alone never lists it. With no usable base
-copy (none saved, or it no longer matches the record) there is nothing to compare, so the file
-is listed under "Needs a decision" for a pass through the whole file. A file the bundle no longer
-ships (the manifest's "retired" list) is deleted if the install record proves the user never
-edited it, dropped from the record silently if it is already gone, and otherwise listed and
+the new wording answers it. The user's own file is read only to add a note to that listing:
+a listed rule whose new wording it already holds as a whole bullet (ID tag ignored, whitespace
+collapsed) is noted as already there word for word, and a removed rule whose old wording it does
+not hold is noted as not there word for word; the note decides nothing, and the rule stays
+listed. When nothing is left to decide, the record is refreshed to the current bundle version
+silently. An edit to the file alone never lists it. With no usable base copy (none saved, or it
+no longer matches the record) there is nothing to compare, so the file is listed under "Needs a
+decision" for a pass through the whole file. A file the bundle no longer ships (the manifest's
+"retired" list) is deleted if the install record proves the user never edited it, dropped from
+the record silently if it is already gone, and otherwise listed and
 left. A skill or command that a project already has its own copy of
 is held back, because the user-level one would override it, unless a recorded decision says to
 install it; one already installed is reported as overriding the project's copy. It adds the bundle's hook entries to settings.json, runs the
@@ -108,6 +112,9 @@ RULE_CHANGES_PATH = os.path.join(HERE, "rule-changes.json")
 FULL_PASS_NOTE = "no earlier bundle version to compare against: full pass"
 HOLDS_CHANGES_NOTE = ("your copy already holds every bundle change since your recorded version; "
                       "it differs only by your own additions")
+# What the listing adds for a raised rule of the shared file, from the user's own copy of it.
+IN_FILE_NOTE = "already in your CLAUDE.md word for word"
+IN_FILE_ABSENT_NOTE = "its old wording is not in your CLAUDE.md word for word"
 SETTINGS_FILE = "settings.json"
 DECISIONS = ("kept", "merged", "replaced")
 # The decisions on one rule of the shared rules file (record-rule).
@@ -1212,6 +1219,8 @@ def cmd_install(args, manifest, record, target):
                 items = pending_rules(record, target, entry)
                 for item in items:
                     item["notes"] = rule_notes(changes, item)
+                # dst is the user's own copy; it exists here, but a missing one notes nothing.
+                mark_rules_in_file(items, read_utf8(dst) if os.path.exists(dst) else None)
                 if items:
                     raised_rules = items
                     if write:
@@ -1469,15 +1478,29 @@ def rule_label(item):
     return item["id"] if item["id"] is not None else "(no ID) " + item["first_line"]
 
 
+def in_file_note(item):
+    """What the listing says about the user's own CLAUDE.md for a raised rule (see
+    mark_rules_in_file), or None: a new or changed rule already there word for word, or a
+    removed rule whose old wording is not. The absence note does not say the rule is gone, since
+    a reworded copy may still be there. An item with no "in_file" gets no note."""
+    if "in_file" not in item:
+        return None
+    if item["status"] == RULE_REMOVED:
+        return None if item["in_file"] else IN_FILE_ABSENT_NOTE
+    return IN_FILE_NOTE if item["in_file"] else None
+
+
 def rule_line(item):
     """One line of the install summary for a raised rule."""
     label = rule_label(item)
+    note = in_file_note(item)
+    note = "; " + note if note else ""
     if item["status"] == RULE_DROPPED_CHANGED:
-        return '%s (dropped earlier: "%s"; the bundle has changed it since)' % (
-            label, item["reason"])
+        return '%s (dropped earlier: "%s"; the bundle has changed it since%s)' % (
+            label, item["reason"], note)
     if item["status"] == RULE_REMOVED:
-        return "%s (removed from the bundle)" % label
-    return "%s (%s)" % (label, item["status"])
+        return "%s (removed from the bundle%s)" % (label, note)
+    return "%s (%s%s)" % (label, item["status"], note)
 
 
 def rules_file_text(items):
@@ -1497,6 +1520,9 @@ def rules_file_text(items):
                        % item["reason"])
         else:
             out.append("Status: %s" % item["status"])
+        note = in_file_note(item)
+        if note:
+            out.append(note[0].upper() + note[1:] + ".")
         if item.get("notes"):
             out += ["Why the bundle changed it:"] + ["  " + note for note in item["notes"]]
         out += ["Old wording:", block(item["old_text"], "(not in the version you last had)"),
@@ -1524,6 +1550,25 @@ def pending_rules(record, target, entry):
     base = recorded_base(record, target, entry)
     return rules_to_raise(read_utf8(base) if base else None,
                           read_utf8(os.path.join(HERE, entry["source"])), record["rules"])
+
+
+def mark_rules_in_file(items, user_text):
+    """Set "in_file" on each raised rule from `items`, against `user_text`, the text of the
+    user's own CLAUDE.md (None when there is none, which sets nothing). It reads no file.
+
+    The user's file is split the way the bundle's is (split_rules: ID tag stripped, whitespace
+    collapsed), and only a whole bullet counts: a copy the user extended with a clause of their
+    own, or the wording inside a longer bullet, does not match. The tag is ignored, since some
+    copies carry a rule without it. For a new, changed or dropped-changed rule, in_file says
+    whether the user holds the bundle's new wording; for a removed rule, its old wording.
+    in_file only adds a note to the listing (in_file_note); it decides nothing.
+    """
+    if user_text is None:
+        return
+    bodies = {body for _id, body in split_rules(user_text)}
+    for item in items:
+        wording = item["old"] if item["status"] == RULE_REMOVED else item["new"]
+        item["in_file"] = wording in bodies
 
 
 def undecided_rules(items):

@@ -104,24 +104,30 @@ only a bundle change to one of its rules can.
 *When the summary lists "Rules in CLAUDE.md that need a decision"*, each line names a rule and
 what happened to it, and the path printed under them is a file holding each rule's old and new
 wording exactly as the bundle writes it. Take the rules one at a time:
-- **new** or **changed**: find what the user's file says about the same situation, under any
-  heading. For a changed rule, show the user what the bundle changed between the two wordings.
-  Raise it with the options in item 4 of the full pass below, quoting as above. Then draft a
-  one-line reason from the conflict you raised (or, with no conflict, from what the rule adds)
-  and have the user confirm or correct it; they never have to write one. Record it:
+- **new** or **changed**: when the line says the rule is already in the user's `CLAUDE.md` word
+  for word, there is no conflict to search for: tell the user so in one line, draft the reason
+  from that, and record it as below once they confirm. Otherwise, find what the user's file says
+  about the same situation, under any heading. For a changed rule, show the user what the bundle
+  changed between the two wordings. Raise it with the options in item 4 of the full pass below,
+  quoting as above. Then draft a one-line reason from the conflict you raised (or, with no
+  conflict, from what the rule adds) and have the user confirm or correct it; they never have to
+  write one. Record it:
   `python3 install.py record-rule ID --decision taken|merged|dropped --reason "TEXT"`. Taken
   means the bundle's wording went in as it is; merged means a wording agreed with the user,
   including keeping both with the bundle rule as an exception; dropped means it was left out.
   If the user declines without a reason, leave `--reason` off. A rule taken or merged into the
   file keeps its ID tag, which helps whoever runs a later upgrade find it in the file. The script
-  never reads the user's `CLAUDE.md`, so a missing tag changes nothing it lists; don't present
-  tagging as a reason to choose one option over another.
+  reads the user's `CLAUDE.md` only to add the word-for-word notes, and ignores tags when it
+  does, so a missing tag changes nothing it lists or notes; don't present tagging as a reason to
+  choose one option over another.
 - **dropped earlier**: the user declined this rule on an earlier upgrade, for the reason shown,
   and the bundle has reworded it since. It stays dropped. Tell the user in one line that it
   changed. Raise it again only if the new wording plausibly answers their reason; if it does and
   they decide, record that as above. Recording nothing keeps it dropped.
 - **removed from the bundle**: if the user's file still holds the rule, quote it as above and ask
-  whether to keep it or delete it. There is nothing to record.
+  whether to keep it or delete it. There is nothing to record. When the line says its old wording
+  is not in the user's `CLAUDE.md` word for word, only that exact wording is missing: a reworded
+  copy may still be there, so look before telling the user it is gone.
 
 For `CLAUDE.md`, each rule's `record-rule` is what finishes that rule; record the file once, after
 the last rule: `python3 install.py record CLAUDE.md --decision merged`. It refuses, naming the

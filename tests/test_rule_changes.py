@@ -27,6 +27,13 @@ install.run_tests = lambda target, test_files: []
 
 NEEDS = "Needs a decision (existing file differs, left as it is): "
 WHY = "Why the bundle changed it:"
+# The line after "Status:" when the user's file holds a raised rule's new wording word for
+# word (as in these tests, where the user's file is the shipped one plus a rule of their own),
+# or no longer holds a removed rule's old wording.
+IN_FILE = "already in your CLAUDE.md word for word"
+IN_FILE_LINE = "Already in your CLAUDE.md word for word.\n"
+NOT_IN_FILE = "its old wording is not in your CLAUDE.md word for word"
+NOT_IN_FILE_LINE = "Its old wording is not in your CLAUDE.md word for word.\n"
 
 
 def read(path):
@@ -121,7 +128,7 @@ class RuleNotesTest(ChangesCase):
     def test_a_base_at_the_first_entry_shows_every_later_note_in_order(self):
         self.last_had(self.versions[0])
         self.ok()
-        self.assertIn("Status: changed\n" + WHY + "\n  Cut the second sentence.\n"
+        self.assertIn("Status: changed\n" + IN_FILE_LINE + WHY + "\n  Cut the second sentence.\n"
                       "  Reworded to name the sample.\nOld wording:\n",
                       self.section("search-silence"))
 
@@ -129,14 +136,14 @@ class RuleNotesTest(ChangesCase):
         self.last_had(self.versions[1])
         self.ok()
         text = self.section("search-silence")
-        self.assertIn("Status: changed\n" + WHY + "\n  Reworded to name the sample.\nOld wording:\n",
+        self.assertIn("Status: changed\n" + IN_FILE_LINE + WHY + "\n  Reworded to name the sample.\nOld wording:\n",
                       text)
         self.assertNotIn("Cut the second sentence.", text)
 
     def test_a_base_not_in_the_list_shows_every_non_empty_note(self):
         self.last_had(self.shipped.replace(self.SEARCH, self.SEARCH + " by some other wording", 1))
         self.ok()
-        self.assertIn("Status: changed\n" + WHY + "\n  Cut the second sentence.\n"
+        self.assertIn("Status: changed\n" + IN_FILE_LINE + WHY + "\n  Cut the second sentence.\n"
                       "  Reworded to name the sample.\nOld wording:\n",
                       self.section("search-silence"))
 
@@ -148,7 +155,7 @@ class RuleNotesTest(ChangesCase):
         self.last_had(self.shipped.replace(raw, "", 1))
         self.ok()
         text = self.section("search-silence")
-        self.assertIn("Status: new\n" + WHY + "\n  Cut the second sentence.\n"
+        self.assertIn("Status: new\n" + IN_FILE_LINE + WHY + "\n  Cut the second sentence.\n"
                       "  Reworded to name the sample.\nOld wording:\n", text)
 
     def test_a_rule_with_no_notes_gets_no_heading(self):
@@ -160,8 +167,8 @@ class RuleNotesTest(ChangesCase):
     def test_the_summary_line_for_the_rule_is_unchanged(self):
         self.last_had(self.versions[0])
         out = self.ok()
-        self.assertIn("Rules in CLAUDE.md that need a decision: 1\n  search-silence (changed)\n",
-                      out)
+        self.assertIn("Rules in CLAUDE.md that need a decision: 1\n  search-silence (changed; %s)\n"
+                      % IN_FILE, out)
         self.assertNotIn("why:", out)
 
 
@@ -182,7 +189,8 @@ class RemovedRuleTest(ChangesCase):
             {"removed": True, "note": "Superseded by the search rule."}]}})
         self.ok()
         text = self.section("gone-rule")
-        self.assertIn("== gone-rule (removed from the bundle) ==\nStatus: removed\n" + WHY +
+        self.assertIn("== gone-rule (removed from the bundle; %s) ==\nStatus: removed\n" % NOT_IN_FILE
+                      + NOT_IN_FILE_LINE + WHY +
                       "\n  Superseded by the search rule.\nOld wording:\n", text)
         self.assertNotIn("Reworded before it went.", text)
 
@@ -205,7 +213,8 @@ class RemovedRuleTest(ChangesCase):
                              {"removed": True, "note": "Cut because it was never used."}]}})
         self.ok()
         text = self.section("(no ID) " + item["first_line"])
-        self.assertIn("Status: removed\n" + WHY + "\n  Cut because it was never used.\nOld "
+        self.assertIn("Status: removed\n" + NOT_IN_FILE_LINE + WHY + "\n  Cut because it was never "
+                      "used.\nOld "
                       "wording:\n", text)
         self.assertNotIn("Not this one.", self.rules_file())
         self.assertNotIn("Reworded before it went.", text)
@@ -315,7 +324,7 @@ class UnusableFileTest(ChangesCase):
         self.assertIn("rule-changes.json", warnings[0])
         self.assertIn("without", warnings[0])
         # the install carried on: the rule is still raised, just with no reasons
-        self.assertIn("search-silence (changed)", out)
+        self.assertIn("  search-silence (changed; %s)\n" % IN_FILE, out)
         self.assertNotIn(WHY, self.rules_file())
 
     def test_a_missing_file_warns_and_the_install_completes(self):
