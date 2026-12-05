@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-05
+
+**Changed**
+- On an upgrade, the installer's list of `CLAUDE.md` rules that need the user's decision now
+  marks any rule the user's `CLAUDE.md` already holds word for word, and the agent tells the user
+  so instead of looking for a conflict. The rule stays on the list and the user still confirms it.
+  Why: a rule the user had already copied into their `CLAUDE.md` by hand would be listed as if it
+  were missing, so the user or the agent had to check each one against the file.
+
 ## 2026-12-04
 
 **Changed**
@@ -11,23 +20,23 @@
   Why: `/finalise` stays in the conversation once it runs, so its length would cost context on
   every later turn, and after Claude Code compacts a long conversation it keeps only the start of
   a skill, so rules late in the old `/finalise` could be lost.
-  If you have edited your copy of `/finalise`, the upgrade shows you the differences and asks
-  whether to keep yours, take the new one or merge them.
+  If the user has edited their copy of `/finalise`, the upgrade shows them the differences and asks
+  whether to keep theirs, take the new one or merge them.
 - `/finalise` now saves each approved change as it goes and commits once per repository at the
   end, staging only the files that run wrote. Why: one commit per change would leave a string of
   small commits after every session, and committing everything uncommitted would sweep in work
   that had nothing to do with the session. A session that ends before the last step leaves its
   changes saved but uncommitted.
-- Three kinds of record no longer ask for your approval during `/finalise`, and each is listed in
+- Three kinds of record no longer ask for the user's approval during `/finalise`, and each is listed in
   its final report instead: a lesson seen for the first time, parked to wait for a second case; a
-  moment where you had to ask what something meant; and a worklist task closed or updated to match
+  moment where the user had to ask what something meant; and a worklist task closed or updated to match
   what the session committed. Why: each records what already happened rather than adding an
-  instruction, so a question for each one would cost you a step without anything to decide.
+  instruction, so a question for each one would cost the user a step without anything to decide.
 - The rule in `CLAUDE.md` on checking claims against their source now also covers saying what a
   document says or doesn't say, and treats a summary of a document, whether a helper agent's or
   the agent's own, as a copy: the agent reads the document itself. Why: a summary can leave
   something out, and an agent working from one would tell the user a document doesn't say
-  something it does. The upgrade asks you about this rule, as it does for every changed rule.
+  something it does. The upgrade asks the user about this rule, as it does for every changed rule.
 - When the agent tests a reworded rule by handing it to a fresh agent, it now runs each test case
   against the old wording too, and rewrites or drops a case the old wording already passes
   (`writing-standing-docs.md`). Why: a case the old wording already passes would pass whether or
@@ -35,7 +44,7 @@
   may have done nothing.
 
 **Fixed**
-- `under-explained-cases.md`, the log of moments where you had to ask what something meant, now
+- `under-explained-cases.md`, the log of moments where the user had to ask what something meant, now
   shows the format of an entry. Why: `/finalise` tells the agent to follow the format in that file,
   but the file had none, so each agent would make up its own and the entries couldn't be compared
   later.
@@ -54,7 +63,7 @@
 - The session-close report (`/finalise`) lists how many lessons are still waiting for a second
   case before they can become rules, and how long the longest-waiting one has waited. It now counts
   a lesson only while its status line says it is waiting. A lesson that has since been turned into
-  a rule, or that you decided not to turn into one, is no longer counted, and its date no longer
+  a rule, or that the user decided not to turn into one, is no longer counted, and its date no longer
   sets the longest wait. Why: a lesson keeps the date it was first noticed after it is dealt with,
   so the report would go on counting it as waiting and make the list look longer and older than it
   is. A lesson with no status line is still counted.
@@ -62,7 +71,7 @@
 ## 2026-10-25
 
 **Added**
-- `python3 install.py update`, which brings the clone you installed from up to date with the
+- `python3 install.py update`, which brings the clone the user installed from up to date with the
   published bundle. If the clone holds changes of its own (commits, edited files or new files),
   `update` first saves them to a branch named `backup-<date>-<time>` and says where, so nothing is
   lost and no Git choice is needed. Why: upgrading started with `git pull`, which stops with a
@@ -148,9 +157,9 @@
 ## 2026-10-19
 
 **Added**
-- `/memory-audit` now lists the bundle rules you have edited in place and offers to move each
-  addition into a rule of its own. Why: a bundle rule you edited differs from the bundle's wording
-  at every upgrade, while a separate rule of yours never does. `INSTALL.md` now recommends
+- `/memory-audit` now lists the bundle rules the user has edited in place and offers to move each
+  addition into a rule of its own. Why: a bundle rule the user edited differs from the bundle's wording
+  at every upgrade, while a separate rule of the user's own never does. `INSTALL.md` now recommends
   running `/memory-audit` after an upgrade.
 
 **Changed**
